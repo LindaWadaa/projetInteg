@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Monitor, LayoutDashboard, FolderKanban, Users,
-  Settings, LogOut, FileText, Send, Trash2, Link, CheckCircle, Clock, Plus, MessageSquare, User,
-  Bell, CheckSquare, Square, X, ClipboardList, AlertTriangle
+  Settings, LogOut, FileText, Send, Trash2, Link, CheckCircle, Clock, Plus, MessageSquare, User
 } from 'lucide-react';
 import devTrackLogo from './assets/DEVTrack.svg';
+import TaskList from './components/TaskList';
+import NotificationBell from './components/NotificationBell';
+import ImageGallery from './components/ImageGallery';
 
 // --- CONFIGURATION API PHP ---
 // Par défaut, `npm start` lance un serveur PHP local sur 127.0.0.1:8000.
@@ -52,8 +54,6 @@ export default function App() {
   const [projects, setProjects] = useState([]);
   const [collaborators, setCollaborators] = useState({});
   const [notifications, setNotifications] = useState([]);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   // --- Synchronisation avec PHP ---
   // Cette fonction s'exécutera automatiquement à chaque fois qu'un utilisateur se connecte
@@ -305,127 +305,21 @@ export default function App() {
   // --- NOTIFICATION FUNCTIONS ---
   const fetchNotifications = async () => {
     if (!profile.email) return;
-    setNotificationsLoading(true);
     try {
       const response = await fetch(`${API_URL}/get_notifications.php?email=${profile.email}`);
       const data = await response.json();
       setNotifications(data || []);
     } catch (err) {
-      console.error('Erreur de récupération des notifications:', err);
-    } finally {
-      setNotificationsLoading(false);
+      console.error(err);
     }
   };
 
-  const handleMarkNotificationRead = async (id) => {
-    try {
-      await fetch(`${API_URL}/mark_notification_read.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id })
-      });
-      setNotifications(notifications.map(n => n.id === id ? { ...n, lu: true } : n));
-    } catch (err) {
-      console.error('Erreur:', err);
-    }
+  const handleTasksChange = (projectId, newTasks) => {
+    setProjects(projects.map(p => p.id === projectId ? { ...p, tasks: newTasks } : p));
   };
 
-  const handleMarkAllNotificationsRead = async () => {
-    try {
-      const userId = profile.id;
-      await fetch(`${API_URL}/mark_notification_read.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true, utilisateur_id: userId })
-      });
-      setNotifications(notifications.map(n => ({ ...n, lu: true })));
-    } catch (err) {
-      console.error('Erreur:', err);
-    }
-  };
-
-  // --- TASK FUNCTIONS ---
-  const handleAddTask = async (projectId, e) => {
-    e.preventDefault();
-    const input = e.target.querySelector('input[name="task"]');
-    const titre = input?.value?.trim();
-    if (!titre) return;
-
-    try {
-      const response = await fetch(`${API_URL}/create_task.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projet_id: projectId, titre })
-      });
-      const data = await response.json();
-      if (data.success) {
-        setProjects(projects.map(p => {
-          if (p.id === projectId) {
-            return { ...p, tasks: [...(p.tasks || []), data.task] };
-          }
-          return p;
-        }));
-        input.value = '';
-      }
-    } catch (err) {
-      console.error('Erreur:', err);
-    }
-  };
-
-  const handleToggleTask = async (taskId, projectId, currentStatus) => {
-    const newStatus = !currentStatus;
-    try {
-      await fetch(`${API_URL}/update_task.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: taskId, completed: newStatus })
-      });
-      setProjects(projects.map(p => {
-        if (p.id === projectId) {
-          return {
-            ...p,
-            tasks: (p.tasks || []).map(t =>
-              t.id === taskId ? { ...t, completed: newStatus } : t
-            )
-          };
-        }
-        return p;
-      }));
-    } catch (err) {
-      console.error('Erreur:', err);
-    }
-  };
-
-  const handleDeleteTask = async (taskId, projectId) => {
-    try {
-      await fetch(`${API_URL}/delete_task.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: taskId })
-      });
-      setProjects(projects.map(p => {
-        if (p.id === projectId) {
-          return { ...p, tasks: (p.tasks || []).filter(t => t.id !== taskId) };
-        }
-        return p;
-      }));
-    } catch (err) {
-      console.error('Erreur:', err);
-    }
-  };
-
-  // --- SORT PROJECTS BY DEADLINE ---
-  const sortProjectsByDeadline = (list) => {
-    return [...list].sort((a, b) => {
-      const aOverdue = a.date_limite && new Date(a.date_limite) < new Date() && a.statut !== 'Terminé';
-      const bOverdue = b.date_limite && new Date(b.date_limite) < new Date() && b.statut !== 'Terminé';
-      if (aOverdue && !bOverdue) return -1;
-      if (!aOverdue && bOverdue) return 1;
-      if (a.date_limite && b.date_limite) return new Date(a.date_limite) - new Date(b.date_limite);
-      if (a.date_limite && !b.date_limite) return -1;
-      if (!a.date_limite && b.date_limite) return 1;
-      return b.id - a.id;
-    });
+  const handleImagesChange = (projectId, newImages) => {
+    setProjects(projects.map(p => p.id === projectId ? { ...p, images: newImages } : p));
   };
 
   // --- Components ---
@@ -457,168 +351,108 @@ export default function App() {
     </div>
   );
 
-  const NotificationsPanel = () => {
-    const unread = notifications.filter(n => !n.lu);
-    return (
-      <div className="notifications-panel">
-        <div className="notifications-header">
-          <h4>Notifications</h4>
-          {unread.length > 0 && (
-            <button className="btn btn-secondary" style={{ padding: '0.3rem 0.8rem', fontSize: '0.8rem' }} onClick={handleMarkAllNotificationsRead}>
-              Tout marquer lu
-            </button>
-          )}
-          <button className="btn btn-close" onClick={() => setShowNotifications(false)} style={{ padding: '0.3rem', background: 'none', border: 'none', cursor: 'pointer' }}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="notifications-list">
-          {notifications.length === 0 ? (
-            <p className="text-muted" style={{ padding: '1rem', textAlign: 'center' }}>Aucune notification</p>
-          ) : (
-            notifications.map(n => (
-              <div
-                key={n.id}
-                className={`notification-item ${n.lu ? '' : 'unread'}`}
-                onClick={() => !n.lu && handleMarkNotificationRead(n.id)}
-              >
-                <div className="notification-icon">
-                  {n.type === 'deadline_depassee' && <AlertTriangle size={16} style={{ color: '#ef4444' }} />}
-                  {n.type === 'deadline_approche' && <Clock size={16} style={{ color: '#f59e0b' }} />}
-                  {n.type === 'statut_change' && <CheckCircle size={16} style={{ color: '#3b82f6' }} />}
-                  {n.type === 'commentaire' && <MessageSquare size={16} style={{ color: '#8b5cf6' }} />}
-                  {(n.type === 'info' || !['deadline_depassee','deadline_approche','statut_change','commentaire'].includes(n.type)) && <Bell size={16} style={{ color: '#64748b' }} />}
-                </div>
-                <div className="notification-content">
-                  <p>{n.message}</p>
-                  <small className="text-muted">{new Date(n.date_creation).toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+  const TopHeader = ({ title, subtitle }) => (
+    <div className="header">
+      <div>
+        <h1>{title}</h1>
+        <p className="text-muted">{subtitle}</p>
       </div>
-    );
-  };
-
-  const TopHeader = ({ title, subtitle }) => {
-    const unreadCount = notifications.filter(n => !n.lu).length;
-    return (
-      <div className="header">
-        <div>
-          <h1>{title}</h1>
-          <p className="text-muted">{subtitle}</p>
-        </div>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <div className="notification-bell" onClick={() => { setShowNotifications(!showNotifications); if (!showNotifications) fetchNotifications(); }} style={{ position: 'relative', cursor: 'pointer' }}>
-            <Bell size={22} style={{ color: 'var(--text-muted)' }} />
-            {unreadCount > 0 && (
-              <span className="notification-badge">{unreadCount}</span>
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+        <NotificationBell
+          notifications={notifications}
+          onRefresh={fetchNotifications}
+          email={profile.email}
+          userId={profile.id}
+        />
+        <div className="user-profile" onClick={() => setCurrentView('profile')}>
+          <div className="avatar" style={{
+            backgroundColor: currentUser === 'client' ? 'var(--secondary-pastel)' : 'var(--accent-pastel)',
+            color: currentUser === 'client' ? '#064E3B' : '#831843',
+            overflow: 'hidden',
+            border: profile.avatarUrl ? 'none' : ''
+          }}>
+            {profile.avatarUrl ? (
+              <img src={profile.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              (profile.nom ? profile.nom.charAt(0).toUpperCase() : (currentUser === 'client' ? 'Cl' : 'A'))
             )}
-            {showNotifications && <NotificationsPanel />}
           </div>
-          <div className="user-profile" onClick={() => setCurrentView('profile')}>
-            <div className="avatar" style={{
-              backgroundColor: currentUser === 'client' ? 'var(--secondary-pastel)' : 'var(--accent-pastel)',
-              color: currentUser === 'client' ? '#064E3B' : '#831843',
-              overflow: 'hidden',
-              border: profile.avatarUrl ? 'none' : ''
-            }}>
-              {profile.avatarUrl ? (
-                <img src={profile.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                (profile.nom ? profile.nom.charAt(0).toUpperCase() : (currentUser === 'client' ? 'Cl' : 'A'))
-              )}
-            </div>
-            <span>{profile.nom}</span>
+          <span>{profile.nom}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const AdminDashboard = () => (
+    <>
+      <TopHeader title="Tableau de bord Admin" subtitle="Gérez vos projets multimédia et vos clients." />
+
+      <div className="dashboard-grid">
+        <div className="glass-card stat-card">
+          <div className="stat-icon blue"><FolderKanban /></div>
+          <div>
+            <h3>{projects.length}</h3>
+            <p className="text-muted">Projets totaux</p>
+          </div>
+        </div>
+        <div className="glass-card stat-card">
+          <div className="stat-icon mint"><Users /></div>
+          <div>
+            <h3>{clients.length}</h3>
+            <p className="text-muted">Clients actifs</p>
+          </div>
+        </div>
+        <div className="glass-card stat-card">
+          <div className="stat-icon pink"><Link /></div>
+          <div>
+            <h3>{clients.reduce((acc, c) => acc + (c.connexions || 0), 0)}</h3>
+            <p className="text-muted">Connexions totales</p>
           </div>
         </div>
       </div>
-    );
-  };
 
-  const AdminDashboard = () => {
-    const sortedProjects = sortProjectsByDeadline(projects);
-    return (
-      <>
-        <TopHeader title="Tableau de bord Admin" subtitle="Gérez vos projets multimédia et vos clients." />
-
-        <div className="dashboard-grid">
-          <div className="glass-card stat-card">
-            <div className="stat-icon blue"><FolderKanban /></div>
-            <div>
-              <h3>{projects.length}</h3>
-              <p className="text-muted">Projets totaux</p>
-            </div>
-          </div>
-          <div className="glass-card stat-card">
-            <div className="stat-icon mint"><Users /></div>
-            <div>
-              <h3>{clients.length}</h3>
-              <p className="text-muted">Clients actifs</p>
-            </div>
-          </div>
-          <div className="glass-card stat-card">
-            <div className="stat-icon pink"><Link /></div>
-            <div>
-              <h3>{clients.reduce((acc, c) => acc + (c.connexions || 0), 0)}</h3>
-              <p className="text-muted">Connexions totales</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="glass-card mb-4">
-          <h2 className="mb-4">Projets (priorité par deadline)</h2>
-          <div className="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>Projet</th>
-                  <th>Client</th>
-                  <th>Deadline</th>
-                  <th>Progression</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+      <div className="glass-card mb-4">
+        <h2 className="mb-4">Derniers Projets</h2>
+        <div className="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Projet</th>
+                <th>Client</th>
+                <th>Progression</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map(p => (
+                <tr key={p.id}>
+                  <td><strong>{p.titre}</strong></td>
+                  <td>{p.client_name || clients.find(c => c.id === p.client_id)?.nom}</td>
+                  <td>
+                    <div className="flex-between">
+                      <span style={{ fontSize: '0.8rem' }}>{p.progression}%</span>
+                    </div>
+                    <div className="progress-bar-bg">
+                      <div className="progress-bar-fill" style={{ width: `${p.progression}%` }}></div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`badge ${p.progression > 50 ? 'progress' : 'pending'}`}>{p.statut}</span>
+                  </td>
+                  <td>
+                    <button className="btn btn-danger" style={{ padding: '0.4rem 0.8rem' }} onClick={() => handleDeleteProject(p.id)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {sortedProjects.map(p => (
-                  <tr key={p.id} style={p.date_limite && new Date(p.date_limite) < new Date() && p.statut !== 'Terminé' ? { background: 'rgba(255,0,0,0.05)' } : {}}>
-                    <td><strong>{p.titre}</strong></td>
-                    <td>{p.client_name || clients.find(c => c.id === p.client_id)?.nom}</td>
-                    <td>
-                      {p.date_limite ? (
-                        <span style={{ color: new Date(p.date_limite) < new Date() ? '#ef4444' : 'var(--text-main)', fontWeight: new Date(p.date_limite) < new Date() ? 'bold' : 'normal' }}>
-                          {new Date(p.date_limite).toLocaleDateString('fr-FR')}
-                          {new Date(p.date_limite) < new Date() && p.statut !== 'Terminé' && <span style={{ color: '#ef4444', marginLeft: '0.3rem' }}>⚠️</span>}
-                        </span>
-                      ) : <span className="text-muted">—</span>}
-                    </td>
-                    <td>
-                      <div className="flex-between">
-                        <span style={{ fontSize: '0.8rem' }}>{p.progression}%</span>
-                      </div>
-                      <div className="progress-bar-bg">
-                        <div className="progress-bar-fill" style={{ width: `${p.progression}%` }}></div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`badge ${p.progression > 50 ? 'progress' : 'pending'}`}>{p.statut}</span>
-                    </td>
-                    <td>
-                      <button className="btn btn-danger" style={{ padding: '0.4rem 0.8rem' }} onClick={() => handleDeleteProject(p.id)}>
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </>
-    );
-  };
+      </div>
+    </>
+  );
 
   const AdminClients = () => (
     <>
@@ -667,8 +501,8 @@ export default function App() {
     const pending = clientProjects.filter(p => p.statut === 'En attente').length;
     const completed = clientProjects.filter(p => p.statut === 'Terminé').length;
 
-    // Trier par deadline (priorité aux plus urgentes)
-    const recentProjects = sortProjectsByDeadline(clientProjects).slice(0, 3);
+    // Trier les projets pour afficher le plus récent en premier
+    const recentProjects = [...clientProjects].sort((a, b) => b.id - a.id).slice(0, 3);
 
     return (
       <>
@@ -709,12 +543,6 @@ export default function App() {
                       <div>
                         <strong style={{ display: 'block', marginBottom: '0.2rem' }}>{p.titre}</strong>
                         <span className={`badge ${p.statut === 'Terminé' ? 'progress' : (p.statut === 'En cours' ? 'progress' : 'pending')}`} style={{ fontSize: '0.7rem' }}>{p.statut}</span>
-                        {p.date_limite && (
-                          <div style={{ fontSize: '0.75rem', marginTop: '0.3rem', color: new Date(p.date_limite) < new Date() ? '#ef4444' : 'var(--text-muted)' }}>
-                            {new Date(p.date_limite).toLocaleDateString('fr-FR')}
-                            {new Date(p.date_limite) < new Date() && <span style={{ color: '#ef4444' }}> ⚠️</span>}
-                          </div>
-                        )}
                       </div>
                       <div style={{ width: '40%', minWidth: '100px' }}>
                         <div className="flex-between mb-2">
@@ -761,7 +589,7 @@ export default function App() {
       )}
 
       <div className="flex-column gap-2">
-        {sortProjectsByDeadline(isAdmin ? projects : projects.filter(p => p.client_id === profile.id || p.client_id === 2)).map(p => (
+        {(isAdmin ? projects : projects.filter(p => p.client_id === profile.id || p.client_id === 2)).map(p => (
           <div key={p.id} className="glass-card mb-4" style={{ display: 'flex', gap: '2rem' }}>
             <div style={{ flex: 1 }}>
               <div className="flex-between mb-4">
@@ -822,41 +650,11 @@ export default function App() {
                 </div>
               )}
 
-              <div className="mb-4">
-                <h4 style={{ marginBottom: '0.5rem' }}><ClipboardList size={16} style={{ display: 'inline', marginRight: '0.5rem' }} /> Tâches ({p.tasks ? p.tasks.filter(t => t.completed).length : 0}/{p.tasks ? p.tasks.length : 0})</h4>
-                <div style={{ background: 'var(--bg-color-secondary)', padding: '0.8rem', borderRadius: '8px', margin: '0.5rem 0' }}>
-                  {(!p.tasks || p.tasks.length === 0) ? (
-                    <p className="text-muted" style={{ fontSize: '0.9rem' }}>Aucune tâche.</p>
-                  ) : (
-                    p.tasks.map(t => (
-                      <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.3rem 0', borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
-                        <span
-                          onClick={() => handleToggleTask(t.id, p.id, t.completed)}
-                          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', color: t.completed ? 'var(--secondary-pastel)' : 'var(--text-muted)', flexShrink: 0 }}
-                        >
-                          {t.completed ? <CheckSquare size={18} /> : <Square size={18} />}
-                        </span>
-                        <span style={{
-                          flex: 1,
-                          fontSize: '0.9rem',
-                          textDecoration: t.completed ? 'line-through' : 'none',
-                          color: t.completed ? 'var(--text-muted)' : 'var(--text-main)'
-                        }}>{t.titre}</span>
-                        <span
-                          onClick={() => handleDeleteTask(t.id, p.id)}
-                          style={{ cursor: 'pointer', color: 'var(--danger-pastel)', flexShrink: 0, opacity: 0.6, fontSize: '0.9rem' }}
-                        >
-                          <X size={14} />
-                        </span>
-                      </div>
-                    ))
-                  )}
-                  <form style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }} onSubmit={(e) => handleAddTask(p.id, e)}>
-                    <input type="text" name="task" className="form-control" placeholder="Nouvelle tâche..." style={{ padding: '0.4rem', fontSize: '0.9rem', background: 'white' }} />
-                    <button type="submit" className="btn btn-primary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}><Plus size={14} /> Ajouter</button>
-                  </form>
-                </div>
-              </div>
+              <TaskList
+                project={p}
+                isAdmin={isAdmin}
+                onTasksChange={(newTasks) => handleTasksChange(p.id, newTasks)}
+              />
 
               <div className="mb-4">
                 <h4 style={{ marginBottom: '0.5rem' }}>👥 Collaborateurs ({collaborators[p.id]?.length || 0})</h4>
@@ -943,6 +741,14 @@ export default function App() {
                   <button type="submit" className="btn btn-primary" style={{ padding: '0.5rem 1rem', whiteSpace: 'nowrap' }}><Plus size={16} /> Envoyer</button>
                 </form>
               )}
+
+              <hr style={{ margin: '1.5rem 0', border: 'none', borderTop: '1px solid var(--border-color)' }} />
+
+              <ImageGallery
+                project={p}
+                isAdmin={isAdmin}
+                onImagesChange={(newImages) => handleImagesChange(p.id, newImages)}
+              />
             </div>
           </div>
         ))}

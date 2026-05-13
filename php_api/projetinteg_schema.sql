@@ -6,8 +6,6 @@ USE projetinteg;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
-DROP TABLE IF EXISTS notifications;
-DROP TABLE IF EXISTS taches;
 DROP TABLE IF EXISTS projet_collaborateurs;
 DROP TABLE IF EXISTS documents;
 DROP TABLE IF EXISTS commentaires;
@@ -81,37 +79,6 @@ CREATE TABLE commentaires (
     ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE taches (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  projet_id INT UNSIGNED NOT NULL,
-  titre VARCHAR(255) NOT NULL,
-  completed TINYINT(1) NOT NULL DEFAULT 0,
-  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_taches_projet_id (projet_id),
-  CONSTRAINT fk_taches_projet
-    FOREIGN KEY (projet_id) REFERENCES projets (id)
-    ON UPDATE CASCADE
-    ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE notifications (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  utilisateur_id INT UNSIGNED NOT NULL,
-  projet_id INT UNSIGNED NULL,
-  type VARCHAR(50) NOT NULL DEFAULT 'info',
-  message TEXT NOT NULL,
-  lu TINYINT(1) NOT NULL DEFAULT 0,
-  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_notifications_utilisateur (utilisateur_id),
-  KEY idx_notifications_lu (lu),
-  CONSTRAINT fk_notifications_utilisateur
-    FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs (id)
-    ON UPDATE CASCADE
-    ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE documents (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   projet_id INT UNSIGNED NOT NULL,
@@ -147,3 +114,49 @@ ON DUPLICATE KEY UPDATE
   statut = VALUES(statut),
   progression = VALUES(progression),
   date_creation = VALUES(date_creation);
+
+CREATE TABLE IF NOT EXISTS taches (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  projet_id INT UNSIGNED NOT NULL,
+  titre VARCHAR(255) NOT NULL,
+  completed TINYINT(1) NOT NULL DEFAULT 0,
+  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_taches_projet_id (projet_id),
+  CONSTRAINT fk_taches_projet
+    FOREIGN KEY (projet_id) REFERENCES projets (id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS project_images (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  projet_id INT UNSIGNED NOT NULL,
+  filename VARCHAR(255) NOT NULL,
+  filepath VARCHAR(255) NOT NULL,
+  uploaded_by VARCHAR(120) NOT NULL,
+  date_upload DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_images_projet_id (projet_id),
+  CONSTRAINT fk_images_projet
+    FOREIGN KEY (projet_id) REFERENCES projets (id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  utilisateur_id INT UNSIGNED NOT NULL,
+  projet_id INT UNSIGNED NULL,
+  type VARCHAR(50) NOT NULL DEFAULT 'info',
+  message TEXT NOT NULL,
+  lu TINYINT(1) NOT NULL DEFAULT 0,
+  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notifications_utilisateur (utilisateur_id),
+  KEY idx_notifications_lu (lu),
+  CONSTRAINT fk_notifications_utilisateur
+    FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs (id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

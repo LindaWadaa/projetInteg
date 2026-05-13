@@ -23,7 +23,9 @@ try {
             "projets (avec date_limite)" => "✓",
             "projet_collaborateurs" => "✓",
             "commentaires" => "✓",
-            "documents" => "✓"
+            "documents" => "✓",
+            "taches (to-do)" => "✓",
+            "notifications" => "✓"
         ]
     ]);
 } catch (PDOException $e) {

@@ -43,10 +43,8 @@ const mockDB = {
       client_name: 'Alice Dupont',
       comments: [],
       documents: [],
-      tasks: [
-        { id: 1, projet_id: 1, titre: 'Maquette finale', completed: false },
-        { id: 2, projet_id: 1, titre: 'Intégration HTML/CSS', completed: true },
-      ],
+      tasks: [],
+      images: [],
       date_limite: null,
     },
     {
@@ -60,23 +58,21 @@ const mockDB = {
       comments: [],
       documents: [],
       tasks: [],
-      date_limite: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      images: [],
+      date_limite: null,
     },
   ],
   commentaires: [],
   documents: [],
-  taches: [
-    { id: 1, projet_id: 1, titre: 'Maquette finale', completed: false },
-    { id: 2, projet_id: 1, titre: 'Intégration HTML/CSS', completed: true },
-  ],
-  notifications: [],
+  _notifications: [],
 };
 
 let nextProjectId = 3;
 let nextCommentId = 1;
 let nextDocId = 1;
-let nextTaskId = 3;
+let nextTaskId = 1;
 let nextNotifId = 1;
+let nextImageId = 1;
 
 // Ensure uploads directory exists
 await fs.mkdir(UPLOADS_DIR, { recursive: true }).catch(() => {});
@@ -160,7 +156,10 @@ async function handleRequest(req, res) {
         return sendJSON(res, []);
       }
 
-      let projects = mockDB.projets;
+      let projects = mockDB.projets.map(p => ({
+        ...p,
+        images: p.images || []
+      }));
       if (user.role !== 'admin') {
         projects = projects.filter((p) => p.client_id === user.id);
       }
@@ -233,91 +232,103 @@ async function handleRequest(req, res) {
     // get_tasks.php
     if (pathname === '/get_tasks.php' && req.method === 'GET') {
       const projet_id = parseInt(query.projet_id, 10);
-      const tasks = mockDB.taches.filter((t) => t.projet_id === projet_id);
-      return sendJSON(res, tasks.map(t => ({ ...t, completed: Boolean(t.completed) })));
+      const tasks = (mockDB.projets.find(p => p.id === projet_id)?.tasks || [])
+        .map(t => ({ ...t, completed: Boolean(t.completed) }));
+      return sendJSON(res, tasks);
     }
 
     // create_task.php
     if (pathname === '/create_task.php' && req.method === 'POST') {
       const body = await parseBody(req);
-      const newTask = {
-        id: nextTaskId++,
-        projet_id: body.projet_id,
-        titre: body.titre,
-        completed: false,
-      };
-      mockDB.taches.push(newTask);
-      return sendJSON(res, { success: true, task: newTask });
+      const task = { id: nextTaskId++, projet_id: body.projet_id, titre: body.titre, completed: false };
+      const project = mockDB.projets.find(p => p.id === body.projet_id);
+      if (project) {
+        if (!project.tasks) project.tasks = [];
+        project.tasks.push(task);
+      }
+      return sendJSON(res, { success: true, task });
     }
 
     // update_task.php
     if (pathname === '/update_task.php' && req.method === 'POST') {
       const body = await parseBody(req);
-      const task = mockDB.taches.find((t) => t.id === body.id);
-      if (task) {
-        if (body.titre !== undefined) task.titre = body.titre;
-        if (body.completed !== undefined) task.completed = body.completed;
-        return sendJSON(res, { success: true });
+      for (const p of mockDB.projets) {
+        if (p.tasks) {
+          const t = p.tasks.find(t => t.id === body.id);
+          if (t) {
+            if (body.titre !== undefined) t.titre = body.titre;
+            if (body.completed !== undefined) t.completed = body.completed;
+            return sendJSON(res, { success: true });
+          }
+        }
       }
-      return sendJSON(res, { success: false, message: 'Tâche non trouvée' }, 404);
+      return sendJSON(res, { success: false }, 404);
     }
 
     // delete_task.php
     if (pathname === '/delete_task.php' && req.method === 'POST') {
       const body = await parseBody(req);
-      const idx = mockDB.taches.findIndex((t) => t.id === body.id);
-      if (idx !== -1) {
-        mockDB.taches.splice(idx, 1);
-        return sendJSON(res, { success: true });
+      for (const p of mockDB.projets) {
+        if (p.tasks) {
+          const idx = p.tasks.findIndex(t => t.id === body.id);
+          if (idx !== -1) { p.tasks.splice(idx, 1); return sendJSON(res, { success: true }); }
+        }
       }
-      return sendJSON(res, { success: false, message: 'Tâche non trouvée' }, 404);
+      return sendJSON(res, { success: false }, 404);
     }
 
     // get_notifications.php
     if (pathname === '/get_notifications.php' && req.method === 'GET') {
       const email = query.email || '';
-      const user = mockDB.utilisateurs.find((u) => u.email === email);
+      const user = mockDB.utilisateurs.find(u => u.email === email);
       if (!user) return sendJSON(res, []);
-      const notifs = mockDB.notifications
-        .filter((n) => n.utilisateur_id === user.id)
-        .map((n) => {
-          const projet = mockDB.projets.find((p) => p.id === n.projet_id);
-          return { ...n, lu: Boolean(n.lu), projet_titre: projet ? projet.titre : null };
-        });
-      return sendJSON(res, notifs.sort((a, b) => new Date(b.date_creation) - new Date(a.date_creation)).slice(0, 50));
+      const all = (mockDB._notifications || []).filter(n => n.utilisateur_id === user.id);
+      return sendJSON(res, all.sort((a, b) => new Date(b.date_creation) - new Date(a.date_creation)).slice(0, 50));
     }
 
     // mark_notification_read.php
     if (pathname === '/mark_notification_read.php' && req.method === 'POST') {
       const body = await parseBody(req);
+      if (!mockDB._notifications) mockDB._notifications = [];
       if (body.id) {
-        const notif = mockDB.notifications.find((n) => n.id === body.id);
-        if (notif) notif.lu = true;
+        const n = mockDB._notifications.find(n => n.id === body.id);
+        if (n) n.lu = true;
         return sendJSON(res, { success: true });
       }
       if (body.all && body.utilisateur_id) {
-        mockDB.notifications
-          .filter((n) => n.utilisateur_id === body.utilisateur_id)
-          .forEach((n) => { n.lu = true; });
+        mockDB._notifications.filter(n => n.utilisateur_id === body.utilisateur_id).forEach(n => n.lu = true);
         return sendJSON(res, { success: true });
       }
-      return sendJSON(res, { success: false, message: 'ID manquant' });
+      return sendJSON(res, { success: false }, 400);
     }
 
-    // add_notification.php
-    if (pathname === '/add_notification.php' && req.method === 'POST') {
-      const body = await parseBody(req);
-      const newNotif = {
-        id: nextNotifId++,
-        utilisateur_id: body.utilisateur_id,
-        projet_id: body.projet_id || null,
-        type: body.type || 'info',
-        message: body.message,
-        lu: false,
-        date_creation: new Date().toISOString(),
+    // add_project_image.php
+    if (pathname === '/add_project_image.php' && req.method === 'POST') {
+      const projectId = parseInt(query.projet_id || '1', 10);
+      const project = mockDB.projets.find(p => p.id === projectId);
+      if (!project) return sendJSON(res, { success: false, message: 'Projet non trouvé' }, 404);
+      if (!project.images) project.images = [];
+      const img = {
+        id: nextImageId++,
+        filename: 'photo-' + nextImageId + '.jpg',
+        filepath: 'photo-' + nextImageId + '.jpg',
+        uploaded_by: 'admin',
+        date_upload: new Date().toISOString().split('T')[0],
       };
-      mockDB.notifications.push(newNotif);
-      return sendJSON(res, { success: true, id: newNotif.id });
+      project.images.push(img);
+      return sendJSON(res, { success: true, image: { ...img, filepath: '', filename: img.filename, uploaded_by: 'admin', date_upload: img.date_upload } });
+    }
+
+    // delete_project_image.php
+    if (pathname === '/delete_project_image.php' && req.method === 'POST') {
+      const body = await parseBody(req);
+      for (const p of mockDB.projets) {
+        if (p.images) {
+          const idx = p.images.findIndex(i => i.id === body.id);
+          if (idx !== -1) { p.images.splice(idx, 1); return sendJSON(res, { success: true }); }
+        }
+      }
+      return sendJSON(res, { success: false }, 404);
     }
 
     // add_document.php (simplified - just mock the response)

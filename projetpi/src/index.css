@@ -366,6 +366,7 @@ th {
   padding: 0.5rem;
   border-radius: 50%;
   transition: var(--transition);
+  cursor: pointer;
 }
 .notification-bell:hover {
   background: var(--card-bg);
@@ -387,9 +388,6 @@ th {
   box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
 }
 .notifications-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
   width: 380px;
   max-height: 500px;
   overflow-y: auto;
@@ -397,7 +395,6 @@ th {
   border-radius: var(--border-radius);
   box-shadow: 0 12px 48px rgba(0,0,0,0.15);
   border: 1px solid var(--border-color);
-  z-index: 1000;
 }
 .notifications-header {
   display: flex;
@@ -410,12 +407,8 @@ th {
   background: white;
   z-index: 1;
 }
-.notifications-header h4 {
-  margin: 0;
-}
-.notifications-list {
-  padding: 0.5rem 0;
-}
+.notifications-header h4 { margin: 0; }
+.notifications-list { padding: 0.5rem 0; }
 .notification-item {
   display: flex;
   gap: 0.8rem;
@@ -424,49 +417,87 @@ th {
   transition: var(--transition);
   border-left: 3px solid transparent;
 }
-.notification-item:hover {
-  background: var(--bg-color-secondary);
-}
+.notification-item:hover { background: var(--bg-color-secondary); }
 .notification-item.unread {
   background: rgba(174, 226, 255, 0.15);
   border-left-color: var(--primary-hover);
 }
-.notification-icon {
-  flex-shrink: 0;
-  margin-top: 0.2rem;
-}
-.notification-content {
-  flex: 1;
-}
-.notification-content p {
-  font-size: 0.85rem;
-  margin: 0 0 0.2rem 0;
-  line-height: 1.4;
-}
-.notification-content small {
-  font-size: 0.75rem;
-}
+.notification-icon { flex-shrink: 0; margin-top: 0.2rem; }
+.notification-content { flex: 1; }
+.notification-content p { font-size: 0.85rem; margin: 0 0 0.2rem 0; line-height: 1.4; }
+.notification-content small { font-size: 0.75rem; }
 .btn-close {
-  background: none;
-  border: none;
-  cursor: pointer;
+  background: none; border: none; cursor: pointer; color: var(--text-muted);
+  padding: 0.3rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.btn-close:hover { background: var(--bg-color-secondary); color: var(--text-main); }
+
+/* Image Gallery */
+.image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.image-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  border: 1px solid var(--border-color);
+  background: white;
+  transition: var(--transition);
+}
+.image-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+}
+.image-card img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+}
+.image-card .image-info {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  padding: 0.3rem;
+  background: rgba(255,255,255,0.9);
+}
+.image-delete-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(239,68,68,0.85);
+  color: white;
+  border: none;
   border-radius: 50%;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  opacity: 0;
   transition: var(--transition);
 }
-.btn-close:hover {
-  background: var(--bg-color-secondary);
-  color: var(--text-main);
+.image-card:hover .image-delete-btn {
+  opacity: 1;
 }
-
-/* Tasks */
-.task-checkbox {
-  cursor: pointer;
+.image-delete-btn:hover {
+  background: #ef4444;
+  transform: scale(1.1);
+}
+.image-broken {
+  width: 100%;
+  height: 150px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-shrink: 0;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--bg-color-secondary);
+  color: var(--text-muted);
+  font-size: 0.8rem;
 }

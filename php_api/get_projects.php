@@ -20,7 +20,7 @@ if(!$user) {
 }
 
 // 2. Si c'est l'admin, il voit tout. Si c'est le client, il voit que ses projets.
-// On trie par date limite : projets sans deadline en dernier, puis deadline la plus proche en premier
+// Tri : projets en retard en premier, puis deadline la plus proche
 if($user['role'] === 'admin') {
     $stmt = $pdo->prepare("SELECT p.*, u.nom as client_name
                            FROM projets p
@@ -59,14 +59,27 @@ foreach ($projects as &$p) {
     $stmtC->execute(['pid' => $p['id']]);
     $p['comments'] = $stmtC->fetchAll(PDO::FETCH_ASSOC);
 
-    // Get tasks
-    $stmtT = $pdo->prepare("SELECT id, projet_id, titre, completed FROM taches WHERE projet_id = :pid ORDER BY date_creation ASC");
-    $stmtT->execute(['pid' => $p['id']]);
-    $tasks = $stmtT->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($tasks as &$t) {
-        $t['completed'] = (bool)$t['completed'];
+    // Get tasks (avec gestion si la table n'existe pas encore)
+    try {
+        $stmtT = $pdo->prepare("SELECT id, projet_id, titre, completed FROM taches WHERE projet_id = :pid ORDER BY date_creation ASC");
+        $stmtT->execute(['pid' => $p['id']]);
+        $tasks = $stmtT->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($tasks as &$t) {
+            $t['completed'] = (bool)$t['completed'];
+        }
+        $p['tasks'] = $tasks;
+    } catch (Exception $e) {
+        $p['tasks'] = [];
     }
-    $p['tasks'] = $tasks;
+
+    // Get images
+    try {
+        $stmtI = $pdo->prepare("SELECT id, filename, filepath, uploaded_by, DATE(date_upload) as date_upload FROM project_images WHERE projet_id = :pid ORDER BY date_upload DESC");
+        $stmtI->execute(['pid' => $p['id']]);
+        $p['images'] = $stmtI->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        $p['images'] = [];
+    }
 
     // Get documents
     $stmtD = $pdo->prepare("SELECT id, nom_fichier as name, chemin_fichier as path, envoye_par as sender, DATE(date_envoi) as date FROM documents WHERE projet_id = :pid ORDER BY date_envoi DESC");
