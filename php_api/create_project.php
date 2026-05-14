@@ -40,3 +40,6 @@ if (isset($data->titre) && isset($data->client_id)) {
     echo json_encode(["success" => false, "message" => "Données incomplètes."]);
 }
 ?>
+
+
+//crée un nouveau projet.

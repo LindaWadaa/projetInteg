@@ -38,3 +38,6 @@ try {
     echo json_encode([]);
 }
 ?>
+
+
+//récupère les notifications utilisateur.

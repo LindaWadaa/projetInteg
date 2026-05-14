@@ -1,6 +1,6 @@
 <?php
 require_once 'config.php';
-require_once 'send_email.php';
+
 $data = json_decode(file_get_contents("php://input"));
 
 if (isset($data->projet_id) && isset($data->texte) && isset($data->envoye_par)) {
@@ -23,13 +23,11 @@ if (isset($data->projet_id) && isset($data->texte) && isset($data->envoye_par)) 
             if ($data->envoye_par === 'admin') {
                 $notif = $pdo->prepare("INSERT INTO notifications (utilisateur_id, projet_id, type, message) VALUES (:uid, :pid, 'commentaire', :msg)");
                 $notif->execute(['uid' => $pInfo['client_id'], 'pid' => $data->projet_id, 'msg' => $msg]);
-                sendEmailViaEmailJS($pInfo['client_email'], $pInfo['client_nom'], "Nouveau commentaire - {$pInfo['titre']}", $msg);
             } else {
                 $admins = $pdo->query("SELECT id, nom, email FROM utilisateurs WHERE role = 'admin'");
                 foreach ($admins as $admin) {
                     $notif = $pdo->prepare("INSERT INTO notifications (utilisateur_id, projet_id, type, message) VALUES (:uid, :pid, 'commentaire', :msg)");
                     $notif->execute(['uid' => $admin['id'], 'pid' => $data->projet_id, 'msg' => $msg]);
-                    sendEmailViaEmailJS($admin['email'], $admin['nom'], "Nouveau commentaire - {$pInfo['titre']}", $msg);
                 }
             }
         }

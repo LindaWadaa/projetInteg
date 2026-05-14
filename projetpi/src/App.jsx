@@ -54,27 +54,23 @@ export default function App() {
   const [projects, setProjects] = useState([]);
   const [collaborators, setCollaborators] = useState({});
   const [notifications, setNotifications] = useState([]);
+  const [showRegister, setShowRegister] = useState(false);
 
   // --- Synchronisation avec PHP ---
-  // Cette fonction s'exécutera automatiquement à chaque fois qu'un utilisateur se connecte
   useEffect(() => {
     if (currentUser) {
-      // 1. Récupération des projets depuis PHP
       fetch(`${API_URL}/get_projects.php?email=${profile.email}`)
         .then(res => res.json())
         .then(data => {
           setProjects(data || []);
-          // Charger les collaborateurs pour chaque projet
           if (currentUser === 'admin' && data) {
             data.forEach(p => loadCollaborators(p.id));
           }
         })
         .catch(err => console.error("Erreur de récupération des projets:", err));
 
-      // Récupération des notifications
       fetchNotifications();
 
-      // 2. Si c'est un agent admin, on récupère aussi tous les clients
       if (currentUser === 'admin') {
         fetch(`${API_URL}/get_clients.php`)
           .then(res => res.json())
@@ -83,6 +79,13 @@ export default function App() {
       }
     }
   }, [currentUser, profile.email]);
+
+  // Rafraîchir les notifications toutes les 30 secondes
+  useEffect(() => {
+    if (!currentUser) return;
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+  }, [currentUser]);
 
   const loginUser = async (e) => {
     e.preventDefault();
@@ -117,6 +120,30 @@ export default function App() {
   };
 
   const logout = () => setCurrentUser(null);
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    const nom = e.target.nom.value;
+    const email = e.target.email.value;
+    const password = e.target.password.value;
+    try {
+      const res = await fetch(`${API_URL}/register.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nom, email, password })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        setShowRegister(false);
+      } else {
+        alert(data.message);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Erreur de connexion au serveur.');
+    }
+  };
 
   // --- Handlers ---
   const handleAddProject = async (e) => {
@@ -342,9 +369,44 @@ export default function App() {
           <button type="submit" className="btn btn-primary mt-2" style={{ width: '100%' }}>
             <Settings size={18} /> Se Connecter
           </button>
-          <p className="text-muted" style={{ fontSize: '0.8rem', textAlign: 'center', marginTop: '0.5rem', marginBottom: 0 }}>
-            Test Admin : admin@admin.com / admin<br />
-            Test Client : alice@example.com / client
+          <p style={{ textAlign: 'center', marginTop: '1rem', fontSize: '0.85rem' }}>
+            Pas encore de compte ?{' '}
+            <span style={{ color: 'var(--primary)', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setShowRegister(true)}>
+              Créer un compte
+            </span>
+          </p>
+        </form>
+      </div>
+    </div>
+  );
+
+  const RegisterScreen = () => (
+    <div className="login-container" style={{ height: '100vh', width: '100vw', margin: 0, padding: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="glass-card login-card" style={{ padding: '1.5rem', maxHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
+          <img src={devTrackLogo} alt="DEVTrack Logo" style={{ width: '100%', maxHeight: '40vh', minHeight: '80px', objectFit: 'contain' }} />
+        </div>
+        <form className="flex-column gap-2" onSubmit={handleRegister}>
+          <div className="form-group">
+            <label>Nom complet</label>
+            <input type="text" name="nom" className="form-control" required placeholder="Votre nom" />
+          </div>
+          <div className="form-group">
+            <label>Adresse Email</label>
+            <input type="email" name="email" className="form-control" required placeholder="vous@email.com" />
+          </div>
+          <div className="form-group" style={{ marginBottom: '0.8rem' }}>
+            <label>Mot de passe</label>
+            <input type="password" name="password" className="form-control" required placeholder="Votre mot de passe" />
+          </div>
+          <button type="submit" className="btn btn-primary mt-2" style={{ width: '100%' }}>
+            Créer mon compte
+          </button>
+          <p style={{ textAlign: 'center', marginTop: '1rem', fontSize: '0.85rem' }}>
+            Déjà un compte ?{' '}
+            <span style={{ color: 'var(--primary)', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setShowRegister(false)}>
+              Se connecter
+            </span>
           </p>
         </form>
       </div>
@@ -868,7 +930,7 @@ export default function App() {
   );
 
   // --- Main Render ---
-  if (!currentUser) return <LoginScreen />;
+  if (!currentUser) return showRegister ? <RegisterScreen /> : <LoginScreen />;
 
   return (
     <Layout isAdmin={currentUser === 'admin'}>

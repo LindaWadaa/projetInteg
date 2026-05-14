@@ -38,6 +38,7 @@ export default function NotificationBell({ notifications, onRefresh, email, user
       case 'deadline_depassee': return <AlertTriangle size={16} style={{ color: '#ef4444' }} />;
       case 'deadline_approche': return <Clock size={16} style={{ color: '#f59e0b' }} />;
       case 'statut_change': return <CheckCircle size={16} style={{ color: '#3b82f6' }} />;
+      case 'progression_change': return <Clock size={16} style={{ color: '#10b981' }} />;
       case 'commentaire': return <MessageSquare size={16} style={{ color: '#8b5cf6' }} />;
       default: return <Bell size={16} style={{ color: '#64748b' }} />;
     }

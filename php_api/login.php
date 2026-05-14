@@ -40,3 +40,6 @@ if (isset($data->email) && isset($data->password)) {
     echo json_encode(["success" => false, "message" => "Veuillez remplir l'email et le mot de passe."]);
 }
 ?>
+
+
+//authentification des utilisateurs.

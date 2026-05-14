@@ -29,3 +29,6 @@ try {
     exit();
 }
 ?>
+
+
+//connexion à la base MySQL

@@ -1,6 +1,5 @@
 <?php
 require_once 'config.php';
-require_once 'send_email.php';
 
 try {
     $today = date("Y-m-d");
@@ -29,7 +28,6 @@ try {
                 $notifA->execute(['uid' => $admin['id'], 'pid' => $p['id'], 'msg' => $msg]);
             }
 
-            sendEmailViaEmailJS($p['client_email'], $p['client_nom'], "Deadline dépassée - {$p['titre']}", $msg);
         }
     }
 
@@ -56,7 +54,6 @@ try {
                 $notifA->execute(['uid' => $admin['id'], 'pid' => $p['id'], 'msg' => $msg]);
             }
 
-            sendEmailViaEmailJS($p['client_email'], $p['client_nom'], "Deadline approche - {$p['titre']}", $msg);
         }
     }
 

@@ -22,7 +22,7 @@ if(!$user) {
 // 2. Si c'est l'admin, il voit tout. Si c'est le client, il voit que ses projets.
 // Tri : projets en retard en premier, puis deadline la plus proche
 if($user['role'] === 'admin') {
-    $stmt = $pdo->prepare("SELECT p.*, u.nom as client_name
+    $stmt = $pdo->prepare("SELECT p.*, u.nom as client_name, u.email as client_email
                            FROM projets p
                            JOIN utilisateurs u ON p.client_id = u.id
                            ORDER BY
@@ -35,7 +35,7 @@ if($user['role'] === 'admin') {
                              p.date_creation DESC");
     $stmt->execute();
 } else {
-    $stmt = $pdo->prepare("SELECT p.*, u.nom as client_name
+    $stmt = $pdo->prepare("SELECT p.*, u.nom as client_name, u.email as client_email
                            FROM projets p
                            JOIN utilisateurs u ON p.client_id = u.id
                            WHERE p.client_id = :id
@@ -89,3 +89,6 @@ foreach ($projects as &$p) {
 
 echo json_encode($projects);
 ?>
+
+
+//renvoie les projets selon le rôle de l’utilisateur.

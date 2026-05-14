@@ -1,6 +1,6 @@
 <?php
 require_once 'config.php';
-require_once 'send_email.php';
+
 $data = json_decode(file_get_contents("php://input"));
 
 if (isset($data->id)) {
@@ -22,15 +22,19 @@ if (isset($data->id)) {
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
 
-            if (isset($data->statut)) {
-                $projet = $pdo->prepare("SELECT p.titre, p.client_id, u.nom as client_nom, u.email as client_email FROM projets p JOIN utilisateurs u ON p.client_id = u.id WHERE p.id = :id");
-                $projet->execute(['id' => $data->id]);
-                $pInfo = $projet->fetch(PDO::FETCH_ASSOC);
-                if ($pInfo) {
+            $projet = $pdo->prepare("SELECT p.titre, p.client_id, u.nom as client_nom, u.email as client_email FROM projets p JOIN utilisateurs u ON p.client_id = u.id WHERE p.id = :id");
+            $projet->execute(['id' => $data->id]);
+            $pInfo = $projet->fetch(PDO::FETCH_ASSOC);
+            if ($pInfo) {
+                if (isset($data->statut)) {
                     $msg = "Le projet « {$pInfo['titre']} » a changé de statut vers « {$data->statut} ».";
                     $notif = $pdo->prepare("INSERT INTO notifications (utilisateur_id, projet_id, type, message) VALUES (:uid, :pid, 'statut_change', :msg)");
                     $notif->execute(['uid' => $pInfo['client_id'], 'pid' => $data->id, 'msg' => $msg]);
-                    sendEmailViaEmailJS($pInfo['client_email'], $pInfo['client_nom'], "Changement de statut - {$pInfo['titre']}", $msg, ['status' => $data->statut]);
+                }
+                if (isset($data->progression)) {
+                    $msg = "Le projet « {$pInfo['titre']} » est maintenant à {$data->progression}% d'avancement.";
+                    $notif = $pdo->prepare("INSERT INTO notifications (utilisateur_id, projet_id, type, message) VALUES (:uid, :pid, 'progression_change', :msg)");
+                    $notif->execute(['uid' => $pInfo['client_id'], 'pid' => $data->id, 'msg' => $msg]);
                 }
             }
         }

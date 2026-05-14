@@ -11,3 +11,6 @@ $clients = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 echo json_encode($clients);
 ?>
+
+
+//renvoie la liste des clients avec leurs statistiques de connexion
